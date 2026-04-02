@@ -5,6 +5,7 @@ Entry point for the FastAPI application.
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 import tempfile
 import os
 import shutil
@@ -21,6 +22,14 @@ app = FastAPI(
     title="Quantum-Safe Elderly Fraud Shield",
     description="AI-powered scam call detection system for elderly protection",
     version="1.0.0"
+)
+
+# ✅ CORS Fix — allows the HTML website to call this API from the browser
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],       # Allow all origins (including file:// from local HTML)
+    allow_methods=["*"],       # Allow POST, GET, etc.
+    allow_headers=["*"],       # Allow all headers
 )
 
 # Initialize ML model (trained once at startup)
@@ -103,11 +112,19 @@ async def analyze_call(
         # --- STEP 8: Save Log to Database ---
         save_log(caller_id, final_risk, risk_level, decision, encrypted_log)
 
-        # --- STEP 9: Return JSON Response ---
+        # --- STEP 9: Return JSON Response with full breakdown ---
         return JSONResponse(content={
             "risk_score": round(final_risk, 4),
             "risk_level": risk_level,
-            "decision": decision
+            "decision": decision,
+            "breakdown": {
+                "voice_score": round(voice_score, 4),
+                "behavior_score": round(behavior_score, 4),
+                "voice_weight": 0.6,
+                "behavior_weight": 0.4,
+                "call_count": behavior_analyzer.call_count[caller_id],
+                "known_caller": caller_id in behavior_analyzer.known_callers
+            }
         })
 
     finally:
